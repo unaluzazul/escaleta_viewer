@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Escaleta +D">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Escaleta Gala + Deporte 2026</title>
+<meta name="claude:search" content="Escaleta dinámica para regidor en iPad: muestra el paso actual de la gala, los siguientes, la hora y el retraso o adelanto acumulado. Se avanza con un botón grande de Siguiente. Fondo oscuro con letra grande, tipo cue sheet o run of show.">
+<script>document.documentElement.className="js"</script>
+<style>
+:root{
+  --bg:#0b0d10; --panel:#14181d; --panel2:#1b2027; --line:#262c34;
+  --tx:#eef1f4; --mut:#8a94a0; --dim:#5b6470;
+  --ok:#3ad07a; --late:#ff5a4f; --warn:#ffb020; --acc:#4aa3ff;
+  --t-act:#b07cff; --t-pre:#4aa3ff; --t-prem:#ffb020; --t-ent:#3ad07a; --t-hum:#ff7ab6; --t-gen:#8a94a0;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;}
+.js,.js body{height:100%;overflow:hidden}
+html:not(.js) #app{display:none}.js #nojs{display:none}
+#nojs{padding:20px;max-width:900px;margin:0 auto}#nojs .warn{background:#4a1612;border:1px solid #7a2019;border-radius:12px;padding:14px 16px;font-size:17px;line-height:1.45;margin-bottom:16px}
+#nojs table{width:100%;border-collapse:collapse;font-size:15px}#nojs td{padding:8px 6px;border-bottom:1px solid #262c34;vertical-align:top}#nojs td.n{color:#8a94a0;width:2.5em}#nojs td.h{width:4.5em;color:#8a94a0}
+html,body{-webkit-user-select:none;user-select:none}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+#app{height:100%;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+
+/* Barra superior */
+#top{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr auto;gap:10px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 14px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.lbl{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600}
+#clock{font-size:52px;font-weight:700;line-height:1.05}
+.big2{font-size:36px;font-weight:700;line-height:1.1}
+#drift.ok{color:var(--ok)} #drift.late{color:var(--late)} #drift.zero{color:var(--tx)}
+#driftBox.ok{border-color:rgba(58,208,122,.45)} #driftBox.late{border-color:rgba(255,90,79,.55)}
+.sub{font-size:13px;color:var(--mut);margin-top:2px}
+#menuBtn{background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--tx);font-size:26px;width:64px}
+
+/* Centro */
+#mid{display:grid;grid-template-columns:1.55fr 1fr;gap:10px;min-height:0}
+#cur{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 22px;display:flex;flex-direction:column;min-height:0;position:relative;overflow:hidden}
+#cur .head{display:flex;align-items:center;gap:10px}
+.tag{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:7px;background:var(--panel2);color:var(--mut)}
+.stepno{font-size:15px;color:var(--mut);font-weight:600}
+#cTitle{font-size:40px;font-weight:750;line-height:1.12;margin:12px 0 14px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.fact{background:var(--panel2);border-radius:12px;padding:9px 12px;min-width:0}
+.fact .v{font-size:23px;font-weight:650;margin-top:3px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.fact .v.empty{color:var(--dim)}
+#timer{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-top:12px}
+#remain{font-size:96px;font-weight:750;line-height:.95}
+#remain.over{color:var(--late)} #remain.soon{color:var(--warn)}
+#timerSide{text-align:right;font-size:15px;color:var(--mut);line-height:1.5}
+#timerSide b{color:var(--tx);font-weight:650}
+#bar{height:10px;background:var(--panel2);border-radius:6px;overflow:hidden;margin-top:12px}
+#barFill{height:100%;width:0;background:var(--acc);border-radius:6px;transition:width .4s linear}
+#barFill.over{background:var(--late)}
+
+#nextCol{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
+.nx{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;border-left:5px solid var(--t-gen)}
+.nx.first{padding:14px 16px}
+.nx .row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nx .t{font-size:18px;font-weight:650;line-height:1.2;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nx.first .t{font-size:24px}
+.nx .meta{font-size:13.5px;color:var(--mut);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx .tm{font-size:14px;color:var(--mut)}
+.nxlabel{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:700;margin:2px 2px 0}
+
+/* Botonera */
+#bot{display:grid;grid-template-columns:1fr 1fr 2.6fr;gap:10px}
+button{font-family:inherit}
+.btn{border:0;border-radius:16px;font-size:24px;font-weight:700;color:var(--tx);background:var(--panel2);height:84px;border:1px solid var(--line)}
+.btn:active{transform:scale(.985);filter:brightness(1.2)}
+#nextBtn{background:#1c6ef2;border-color:#1c6ef2;font-size:30px}
+#nextBtn.start{background:#1a9a52;border-color:#1a9a52}
+.btn small{display:block;font-size:14px;font-weight:500;opacity:.8;margin-top:2px}
+
+/* Colores por tipo */
+.ty-act{--c:var(--t-act)} .ty-pre{--c:var(--t-pre)} .ty-prem{--c:var(--t-prem)} .ty-ent{--c:var(--t-ent)} .ty-hum{--c:var(--t-hum)} .ty-gen{--c:var(--t-gen)}
+.nx[class*="ty-"]{border-left-color:var(--c)}
+.tag[class*="ty-"]{color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+#cur[class*="ty-"]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--c)}
+
+/* Pantallas superpuestas */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:10}
+.sheet.on{display:flex;justify-content:center;align-items:stretch;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:min(900px,100%);display:flex;flex-direction:column;overflow:hidden}
+.panel h2{font-size:22px;padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.panel .x{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:10px;font-size:17px;padding:10px 16px;font-weight:600}
+#list{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1}
+.li{display:grid;grid-template-columns:44px 74px 1fr 76px;gap:10px;align-items:center;padding:11px 18px;border-bottom:1px solid var(--line);border-left:5px solid var(--c,transparent)}
+.li .n{color:var(--mut);font-weight:700}
+.li .tt{font-size:17px;font-weight:600;line-height:1.25}
+.li .mm{font-size:13px;color:var(--mut);margin-top:2px}
+.li .du,.li .hh{font-size:15px;color:var(--mut);text-align:right}
+.li .hh{text-align:left}
+.li.done{opacity:.42}
+.li.now{background:rgba(74,163,255,.14)}
+.li .real{font-size:12px;color:var(--mut)}
+.li .real.late{color:var(--late)} .li .real.ok{color:var(--ok)}
+.set{padding:18px 20px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.set label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:18px}
+.set input{font-size:20px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--tx);font-family:inherit}
+.set .row{display:flex;gap:10px;flex-wrap:wrap}
+.set .btn{height:60px;font-size:18px;padding:0 18px;flex:1}
+.set .danger{background:#4a1612;border-color:#7a2019}
+.set p{font-size:14px;color:var(--mut);line-height:1.45}
+#confirm .panel{width:min(520px,100%);align-self:center}
+#confirm p{padding:20px;font-size:19px;line-height:1.4}
+#confirm .row{display:flex;gap:10px;padding:0 20px 20px}
+#confirm .btn{flex:1;height:64px;font-size:20px}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#222a33;border:1px solid var(--line);padding:10px 18px;border-radius:12px;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+#toast.on{opacity:1}
+
+/* Vertical */
+@media (orientation:portrait){
+  #top{grid-template-columns:1fr 1fr auto;grid-template-areas:"c d m" "s e m"}
+  #clockBox{grid-area:c} #driftBox{grid-area:d} #startBox{grid-area:s} #endBox{grid-area:e} #menuBtn{grid-area:m}
+  #mid{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  #remain{font-size:84px}
+}
+@media (max-height:700px) and (orientation:landscape){
+  #clock{font-size:42px} .big2{font-size:28px} #cTitle{font-size:32px;margin:8px 0 10px} #remain{font-size:72px} .btn{height:68px}
+  .fact .v{font-size:18px}
+}
+</style>
+</head>
+<body>
+<div id="nojs"><div class="warn"><b>Esta vista previa no ejecuta la escaleta dinámica</b> (no corre el reloj ni los botones). Ábrela en Safari o desde el enlace de Claude. Mientras tanto, aquí tienes la escaleta fija.</div><table><tr><td class=n>1</td><td class=h>19:00</td><td><b>CABECERA GALA</b><br><small style='color:#8a94a0'>Pantalla: fondo genérico · Resolume 1</small></td><td class=h>0:20</td></tr><tr><td class=n>2</td><td class=h>19:00</td><td><b>EXHIBICIÓN WUSHU</b><br><small style='color:#8a94a0'>Pantalla: WUSHU · Música: 01 track WUSHU · Resolume 2</small></td><td class=h>5:20</td></tr><tr><td class=n>3</td><td class=h>19:05</td><td><b>Natalia y Terio PRESENTAN GALA, y saludan autoridades</b><br><small style='color:#8a94a0'>Pantalla: fondo genérico · Resolume 3</small></td><td class=h>2:00</td></tr><tr><td class=n>4</td><td class=h>19:07</td><td><b>David Amor monólogo</b><br><small style='color:#8a94a0'>Pantalla: fondo Davis Amor · Resolume 4</small></td><td class=h>5:00</td></tr><tr><td class=n>5</td><td class=h>19:12</td><td><b>Presentación de Santiago Cachaldora entrega premio Mejor Veterano Masculino</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 03 BARBRA · Resolume 5</small></td><td class=h>0:30</td></tr><tr><td class=n>6</td><td class=h>19:13</td><td><b>Premio MEJOR VETERANO MASCULINO</b><br><small style='color:#8a94a0'>Pantalla: mejor veterano masculino · Resolume 6</small></td><td class=h>0:30</td></tr><tr><td class=n>7</td><td class=h>19:13</td><td><b>entrega a ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 04 BLACKOUT + locución · Resolume 7</small></td><td class=h>2:00</td></tr><tr><td class=n>8</td><td class=h>19:15</td><td><b>Presentación Iago Domínguez que entrega Mejor Veterana Femenina</b><br><small style='color:#8a94a0'>Música: 05 JENNIE · Resolume 8</small></td><td class=h>0:30</td></tr><tr><td class=n>9</td><td class=h>19:16</td><td><b>Premio MEJOR VETERANA FEMENINA</b><br><small style='color:#8a94a0'>Pantalla: mejor veterana femenina · Resolume 9</small></td><td class=h>0:30</td></tr><tr><td class=n>10</td><td class=h>19:16</td><td><b>entrega a ganadora + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganadora · Música: 06 LATINAMERICA + locución · Resolume 10</small></td><td class=h>2:00</td></tr><tr><td class=n>11</td><td class=h>19:18</td><td><b>EXHIBICIÓN XIMNASIA BURGAS</b><br><small style='color:#8a94a0'>Pantalla: XIMNASIA BURGAS · Música: 06 B XiMNASIA BURGAS · Resolume 11</small></td><td class=h>4:04</td></tr><tr><td class=n>12</td><td class=h>19:22</td><td><b>Presentación Marcos Vila que entrega DEPORTISTA PROMESA MASCULINO</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 07 DIVINIZE · Resolume 12</small></td><td class=h>0:30</td></tr><tr><td class=n>13</td><td class=h>19:23</td><td><b>Premio PROMESA MASCULINO</b><br><small style='color:#8a94a0'>Pantalla: deportista promesa masculino · Resolume 13</small></td><td class=h>0:30</td></tr><tr><td class=n>14</td><td class=h>19:23</td><td><b>entrega a ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 08 NO TIENE + locución · Resolume 14</small></td><td class=h>2:00</td></tr><tr><td class=n>15</td><td class=h>19:25</td><td><b>Presentan a Casiano que entregaDeportista promesa Femenina</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 09 MERENGUE · Resolume 15</small></td><td class=h>0:30</td></tr><tr><td class=n>16</td><td class=h>19:26</td><td><b>Premio DEPORTISTA PROMESA FEMENINA</b><br><small style='color:#8a94a0'>Pantalla: deportista promesa femenina · Música: VIDEO · Resolume 16</small></td><td class=h>0:30</td></tr><tr><td class=n>17</td><td class=h>19:26</td><td><b>entrega a ganadora + agradece + foto+video ganadora</b><br><small style='color:#8a94a0'>Pantalla: ganadora · Música: 10 RCK THIS + locución · Resolume 17</small></td><td class=h>2:00</td></tr><tr><td class=n>18</td><td class=h>19:28</td><td><b>EXHIBICIÓN ALICIA BABARRO (BGIRL MINIALI)</b><br><small style='color:#8a94a0'>Pantalla: BGIRL MINIALI · Música: 12 track Mini Ali · Resolume 18</small></td><td class=h>1:05</td></tr><tr><td class=n>19</td><td class=h>19:29</td><td><b>Presentan a Carlos Barbosa que entrega Mejor Equipo Promesa</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 11 TU VAS SIN · Resolume 19</small></td><td class=h>0:30</td></tr><tr><td class=n>20</td><td class=h>19:30</td><td><b>premio MEJOR EQUIPO PROMESA</b><br><small style='color:#8a94a0'>Pantalla: mejor equipo promesa · Resolume 20</small></td><td class=h>0:30</td></tr><tr><td class=n>21</td><td class=h>19:30</td><td><b>entrega a ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 12 MI REFE+ locución · Resolume 21</small></td><td class=h>3:00</td></tr><tr><td class=n>22</td><td class=h>19:33</td><td><b>David Amor intervención</b><br><small style='color:#8a94a0'>Pantalla: fondo david amor · Resolume 22</small></td><td class=h>5:00</td></tr><tr><td class=n>23</td><td class=h>19:38</td><td><b>presentan a CARMEN RIVAS DIRECTORA de La Región Digital que interviene y entrega</b><br><small style='color:#8a94a0'>Pantalla: mejor equipo absoluto · Música: 14 superestrella · Resolume 23</small></td><td class=h>0:30</td></tr><tr><td class=n>24</td><td class=h>19:39</td><td><b>premio MEJOR EQUIPO ABSOLUTO</b><br><small style='color:#8a94a0'>Pantalla: mejor equipo absoluto · Música: VIDEO · Resolume 24</small></td><td class=h>2:00</td></tr><tr><td class=n>25</td><td class=h>19:41</td><td><b>SUBE GANADOR + agradecen + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador equipo absoluto suben · Música: 15 APT + locución · Resolume 25</small></td><td class=h>2:00</td></tr><tr><td class=n>26</td><td class=h>19:43</td><td><b>presentan a Cora Saburido de Opticalia que entrega Mejor Árbitro /Juez</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Resolume 26</small></td><td class=h>0:30</td></tr><tr><td class=n>27</td><td class=h>19:43</td><td><b>premio MEJOR ÁRBITRO O JUEZ</b><br><small style='color:#8a94a0'>Pantalla: mejor árbitro o juez · Resolume 27</small></td><td class=h>2:00</td></tr><tr><td class=n>28</td><td class=h>19:45</td><td><b>SUBE GANADOR + agradecen + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador mejor árbitro · Resolume 28</small></td><td class=h>2:00</td></tr><tr><td class=n>29</td><td class=h>19:47</td><td><b>Juego de las PELOTAS con diálogo humor entre los presentadores</b><br><small style='color:#8a94a0'>Pantalla: fondo genérico · Música: 16 MICAELA · Resolume 29</small></td><td class=h>2:30</td></tr><tr><td class=n>30</td><td class=h>19:50</td><td><b>Presentación de Roberto García que entrega séptimo premio Premio Xogade</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 17 CAPAZ · Resolume 30</small></td><td class=h>0:30</td></tr><tr><td class=n>31</td><td class=h>19:50</td><td><b>PREMIO XOGADE</b><br><small style='color:#8a94a0'>Pantalla: premio centro escolar xogade · Resolume 31</small></td><td class=h>0:30</td></tr><tr><td class=n>32</td><td class=h>19:51</td><td><b>entrega a ganador + agradece + foto + discurso</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 18 RATATA + locución · Resolume 32</small></td><td class=h>6:00</td></tr><tr><td class=n>33</td><td class=h>19:57</td><td><b>Presentan a Perfecto que entrega el premio Deportista sin Límites</b><br><small style='color:#8a94a0'>Pantalla: deporte sin límites · Música: 19 ALORS ON DANSE · Resolume 33</small></td><td class=h>0:30</td></tr><tr><td class=n>34</td><td class=h>19:57</td><td><b>premio MEJOR DEPORTISTA SIN LÍMITES</b><br><small style='color:#8a94a0'>Pantalla: fondo genérico · Resolume 34</small></td><td class=h>0:30</td></tr><tr><td class=n>35</td><td class=h>19:58</td><td><b>entrega a  ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 20 ROCKSTAR+ locución · Resolume 35</small></td><td class=h>2:00</td></tr><tr><td class=n>36</td><td class=h>20:00</td><td><b>EXHIBICIÓN XIMNASIA PAVILLÓN</b><br><small style='color:#8a94a0'>Pantalla: XIMNASIA PAVILLÓN · Música: 21 TRACK XIMNASIA PAVILLÓN · Resolume 36</small></td><td class=h>5:00</td></tr><tr><td class=n>37</td><td class=h>20:05</td><td><b>Presentan a Lara González de Abanca que entrega Abanca Deporte BAse</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 22 SEVILLA · Resolume 37</small></td><td class=h>0:30</td></tr><tr><td class=n>38</td><td class=h>20:05</td><td><b>premio ABANCA DEPORTE BASE</b><br><small style='color:#8a94a0'>Pantalla: DEPORTE BASE · Resolume 38</small></td><td class=h>0:30</td></tr><tr><td class=n>39</td><td class=h>20:06</td><td><b>entrega a  ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 23 JUMP+ locución · Resolume 39</small></td><td class=h>2:00</td></tr><tr><td class=n>40</td><td class=h>20:08</td><td><b>Presentan a Antonio Álvarez de Autos Glez que entega el premio Ab Femenina</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 24 berghain · Resolume 40</small></td><td class=h>0:30</td></tr><tr><td class=n>41</td><td class=h>20:08</td><td><b>premio Deportista ABSOLUTA FEMENINA</b><br><small style='color:#8a94a0'>Pantalla: ABSOLUTA FEMENINA · Música: VIDEO · Resolume 41</small></td><td class=h>0:30</td></tr><tr><td class=n>42</td><td class=h>20:09</td><td><b>entrega a ganadora + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganadora · Música: 25 Queen of Kings+ locución · Resolume 42 + 43</small></td><td class=h>2:00</td></tr><tr><td class=n>43</td><td class=h>20:11</td><td><b>Intervención DAVID AMOR</b><br><small style='color:#8a94a0'>Pantalla: fondo david amor · Música: 26 track · Resolume 44</small></td><td class=h>5:00</td></tr><tr><td class=n>44</td><td class=h>20:16</td><td><b>Juego de las PELOTAS con diálogo humor dos presentadores y David Amor</b><br><small style='color:#8a94a0'>Pantalla: fondo sorteo · Música: 27 CAVALINHO · Resolume 45</small></td><td class=h>3:00</td></tr><tr><td class=n>45</td><td class=h>20:19</td><td><b>Presentan a Javier Bobillo de Coren que entrega Mejor Deportista Ab Masculino</b><br><small style='color:#8a94a0'>Pantalla: finalistas · Música: 28 GAMES · Resolume 46</small></td><td class=h>0:30</td></tr><tr><td class=n>46</td><td class=h>20:19</td><td><b>premio ABSOLUTO MASCULINO</b><br><small style='color:#8a94a0'>Pantalla: ABSOLUTO MASCULINO · Música: VIDEO · Resolume 47</small></td><td class=h>0:30</td></tr><tr><td class=n>47</td><td class=h>20:20</td><td><b>entrega ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 29 MAREO+ locución · Resolume 48</small></td><td class=h>2:00</td></tr><tr><td class=n>48</td><td class=h>20:22</td><td><b>Presentan a Luis Menor que entrega el 13ª y último premio Leyenda del deporte</b><br><small style='color:#8a94a0'>Pantalla: lee méritos premio directo · Música: 30 LANA REY · Resolume 49</small></td><td class=h>0:30</td></tr><tr><td class=n>49</td><td class=h>20:22</td><td><b>premio DIPUTACIÓN DE OURENSE A LA LEYENDA DEL DEPORTE OURENSANO</b><br><small style='color:#8a94a0'>Pantalla: LEYENDA DEL DEPORTE OURE · Resolume 50</small></td><td class=h>0:30</td></tr><tr><td class=n>50</td><td class=h>20:23</td><td><b>entrega ganador + agradece + foto</b><br><small style='color:#8a94a0'>Pantalla: ganador · Música: 31 BIZA LUCK+ locución · Resolume 51</small></td><td class=h>2:00</td></tr><tr><td class=n>51</td><td class=h>20:25</td><td><b>Habla LUIS MENOR</b><br><small style='color:#8a94a0'>Pantalla: fondo genérico · Resolume 52</small></td><td class=h>5:00</td></tr><tr><td class=n>52</td><td class=h>20:30</td><td><b>Agradecimiento patrocinadores, y cierre</b><br><small style='color:#8a94a0'>Pantalla: PATROCINADORES · Música: 32 I GOTTA FEELING TRACK · Resolume 53</small></td><td class=h>1:00</td></tr></table></div>
+<div id="app">
+  <div id="top">
+    <div class="box" id="clockBox"><div class="lbl">Hora</div><div id="clock" class="num">--:--:--</div></div>
+    <div class="box" id="driftBox"><div class="lbl" id="driftLbl">Desvío</div><div id="drift" class="big2 num zero">±0:00</div><div class="sub" id="driftSub">&nbsp;</div></div>
+    <div class="box" id="startBox"><div class="lbl" id="startLbl">Inicio previsto</div><div id="startT" class="big2 num">19:00</div><div class="sub" id="startSub">&nbsp;</div></div>
+    <div class="box" id="endBox"><div class="lbl">Fin estimado</div><div id="endT" class="big2 num">--:--</div><div class="sub" id="endSub">&nbsp;</div></div>
+    <button id="menuBtn" aria-label="Menú">☰</button>
+  </div>
+
+  <div id="mid">
+    <div id="cur">
+      <div class="head"><span class="tag" id="cTag">—</span><span class="stepno" id="cNo"></span></div>
+      <div id="cTitle">—</div>
+      <div class="facts">
+        <div class="fact"><div class="lbl">Pantalla</div><div class="v" id="cPan">—</div></div>
+        <div class="fact"><div class="lbl">Música / cue</div><div class="v" id="cMus">—</div></div>
+        <div class="fact"><div class="lbl">Resolume</div><div class="v" id="cRes">—</div></div>
+      </div>
+      <div id="timer">
+        <div><div class="lbl" id="remainLbl">Queda</div><div id="remain" class="num">0:00</div></div>
+        <div id="timerSide"></div>
+      </div>
+      <div id="bar"><div id="barFill"></div></div>
+    </div>
+    <div id="nextCol"></div>
+  </div>
+
+  <div id="bot">
+    <button class="btn" id="prevBtn">◀ Atrás<small>deshacer</small></button>
+    <button class="btn" id="listBtn">☷ Escaleta<small>saltar a un paso</small></button>
+    <button class="btn" id="nextBtn">Siguiente ▶<small id="nextSmall"></small></button>
+  </div>
+</div>
+
+<div class="sheet" id="listSheet"><div class="panel"><h2><span>Escaleta completa</span><button class="x" data-close>Cerrar</button></h2><div id="list"></div></div></div>
+
+<div class="sheet" id="setSheet"><div class="panel"><h2><span>Ajustes</span><button class="x" data-close>Cerrar</button></h2>
+  <div class="set">
+    <label>Hora de inicio prevista <input type="time" id="inStart" step="60"></label>
+    <p>Antes de empezar, los horarios se calculan desde esta hora. Al pulsar Empezar gala, todo pasa a contar desde ese momento (empezar tarde no cuenta como retraso). El desvío compara la hora real en que empezó el paso actual con la hora prevista, y suma lo que el paso se está pasando de su duración.</p>
+    <div class="row">
+      <button class="btn" id="exportBtn">Copiar registro de tiempos</button>
+    </div>
+    <div class="row">
+      <button class="btn danger" id="resetBtn">Reiniciar la gala (borra tiempos)</button>
+    </div>
+    <p>Atajos con teclado: espacio o → siguiente, ← atrás, L escaleta.<br>Consejo: en el iPad, desactiva el bloqueo automático (Ajustes › Pantalla y brillo) y activa No molestar durante la gala.</p>
+    <p id="ver"></p>
+  </div>
+</div></div>
+
+<div class="sheet" id="confirm"><div class="panel"><p id="confirmTxt"></p><div class="row"><button class="btn" id="cNo2">Cancelar</button><button class="btn" id="cYes" style="background:#1c6ef2;border-color:#1c6ef2">Sí</button></div></div></div>
+<div id="toast"></div>
+
+<script>
+const VERSION = "Escaleta v.2 · generado 15/12/2026";
+const STEPS = [{"n": 1, "d": 20, "t": "CABECERA GALA", "p": "fondo genérico", "m": "", "r": "1"}, {"n": 2, "d": 320, "t": "EXHIBICIÓN WUSHU", "p": "WUSHU", "m": "01 track WUSHU", "r": "2"}, {"n": 3, "d": 120, "t": "Natalia y Terio PRESENTAN GALA, y saludan autoridades", "p": "fondo genérico", "m": "", "r": "3"}, {"n": 4, "d": 300, "t": "David Amor monólogo", "p": "fondo Davis Amor", "m": "", "r": "4"}, {"n": 5, "d": 30, "t": "Presentación de Santiago Cachaldora entrega premio Mejor Veterano Masculino", "p": "finalistas", "m": "03 BARBRA", "r": "5"}, {"n": 6, "d": 30, "t": "Premio MEJOR VETERANO MASCULINO", "p": "mejor veterano masculino", "m": "", "r": "6"}, {"n": 7, "d": 120, "t": "entrega a ganador + agradece + foto", "p": "ganador", "m": "04 BLACKOUT + locución", "r": "7"}, {"n": 8, "d": 30, "t": "Presentación Iago Domínguez que entrega Mejor Veterana Femenina", "p": "", "m": "05 JENNIE", "r": "8"}, {"n": 9, "d": 30, "t": "Premio MEJOR VETERANA FEMENINA", "p": "mejor veterana femenina", "m": "", "r": "9"}, {"n": 10, "d": 120, "t": "entrega a ganadora + agradece + foto", "p": "ganadora", "m": "06 LATINAMERICA + locución", "r": "10"}, {"n": 11, "d": 244, "t": "EXHIBICIÓN XIMNASIA BURGAS", "p": "XIMNASIA BURGAS", "m": "06 B XiMNASIA BURGAS", "r": "11"}, {"n": 12, "d": 30, "t": "Presentación Marcos Vila que entrega DEPORTISTA PROMESA MASCULINO", "p": "finalistas", "m": "07 DIVINIZE", "r": "12"}, {"n": 13, "d": 30, "t": "Premio PROMESA MASCULINO", "p": "deportista promesa masculino", "m": "", "r": "13"}, {"n": 14, "d": 120, "t": "entrega a ganador + agradece + foto", "p": "ganador", "m": "08 NO TIENE + locución", "r": "14"}, {"n": 15, "d": 30, "t": "Presentan a Casiano que entregaDeportista promesa Femenina", "p": "finalistas", "m": "09 MERENGUE", "r": "15"}, {"n": 16, "d": 30, "t": "Premio DEPORTISTA PROMESA FEMENINA", "p": "deportista promesa femenina", "m": "VIDEO", "r": "16"}, {"n": 17, "d": 120, "t": "entrega a ganadora + agradece + foto+video ganadora", "p": "ganadora", "m": "10 RCK THIS + locución", "r": "17"}, {"n": 18, "d": 65, "t": "EXHIBICIÓN ALICIA BABARRO (BGIRL MINIALI)", "p": "BGIRL MINIALI", "m": "12 track Mini Ali", "r": "18"}, {"n": 19, "d": 30, "t": "Presentan a Carlos Barbosa que entrega Mejor Equipo Promesa", "p": "finalistas", "m": "11 TU VAS SIN", "r": "19"}, {"n": 20, "d": 30, "t": "premio MEJOR EQUIPO PROMESA", "p": "mejor equipo promesa", "m": "", "r": "20"}, {"n": 21, "d": 180, "t": "entrega a ganador + agradece + foto", "p": "ganador", "m": "12 MI REFE+ locución", "r": "21"}, {"n": 22, "d": 300, "t": "David Amor intervención", "p": "fondo david amor", "m": "", "r": "22"}, {"n": 23, "d": 30, "t": "presentan a CARMEN RIVAS DIRECTORA de La Región Digital que interviene y entrega", "p": "mejor equipo absoluto", "m": "14 superestrella", "r": "23"}, {"n": 24, "d": 120, "t": "premio MEJOR EQUIPO ABSOLUTO", "p": "mejor equipo absoluto", "m": "VIDEO", "r": "24"}, {"n": 25, "d": 120, "t": "SUBE GANADOR + agradecen + foto", "p": "ganador equipo absoluto suben", "m": "15 APT + locución", "r": "25"}, {"n": 26, "d": 30, "t": "presentan a Cora Saburido de Opticalia que entrega Mejor Árbitro /Juez", "p": "finalistas", "m": "", "r": "26"}, {"n": 27, "d": 120, "t": "premio MEJOR ÁRBITRO O JUEZ", "p": "mejor árbitro o juez", "m": "", "r": "27"}, {"n": 28, "d": 120, "t": "SUBE GANADOR + agradecen + foto", "p": "ganador mejor árbitro", "m": "", "r": "28"}, {"n": 29, "d": 150, "t": "Juego de las PELOTAS con diálogo humor entre los presentadores", "p": "fondo genérico", "m": "16 MICAELA", "r": "29"}, {"n": 30, "d": 30, "t": "Presentación de Roberto García que entrega séptimo premio Premio Xogade", "p": "finalistas", "m": "17 CAPAZ", "r": "30"}, {"n": 31, "d": 30, "t": "PREMIO XOGADE", "p": "premio centro escolar xogade", "m": "", "r": "31"}, {"n": 32, "d": 360, "t": "entrega a ganador + agradece + foto + discurso", "p": "ganador", "m": "18 RATATA + locución", "r": "32"}, {"n": 33, "d": 30, "t": "Presentan a Perfecto que entrega el premio Deportista sin Límites", "p": "deporte sin límites", "m": "19 ALORS ON DANSE", "r": "33"}, {"n": 34, "d": 30, "t": "premio MEJOR DEPORTISTA SIN LÍMITES", "p": "fondo genérico", "m": "", "r": "34"}, {"n": 35, "d": 120, "t": "entrega a  ganador + agradece + foto", "p": "ganador", "m": "20 ROCKSTAR+ locución", "r": "35"}, {"n": 36, "d": 300, "t": "EXHIBICIÓN XIMNASIA PAVILLÓN", "p": "XIMNASIA PAVILLÓN", "m": "21 TRACK XIMNASIA PAVILLÓN", "r": "36"}, {"n": 37, "d": 30, "t": "Presentan a Lara González de Abanca que entrega Abanca Deporte BAse", "p": "finalistas", "m": "22 SEVILLA", "r": "37"}, {"n": 38, "d": 30, "t": "premio ABANCA DEPORTE BASE", "p": "DEPORTE BASE", "m": "", "r": "38"}, {"n": 39, "d": 120, "t": "entrega a  ganador + agradece + foto", "p": "ganador", "m": "23 JUMP+ locución", "r": "39"}, {"n": 40, "d": 30, "t": "Presentan a Antonio Álvarez de Autos Glez que entega el premio Ab Femenina", "p": "finalistas", "m": "24 berghain", "r": "40"}, {"n": 41, "d": 30, "t": "premio Deportista ABSOLUTA FEMENINA", "p": "ABSOLUTA FEMENINA", "m": "VIDEO", "r": "41"}, {"n": 42, "d": 120, "t": "entrega a ganadora + agradece + foto", "p": "ganadora", "m": "25 Queen of Kings+ locución", "r": "42 + 43"}, {"n": 43, "d": 300, "t": "Intervención DAVID AMOR", "p": "fondo david amor", "m": "26 track", "r": "44"}, {"n": 44, "d": 180, "t": "Juego de las PELOTAS con diálogo humor dos presentadores y David Amor", "p": "fondo sorteo", "m": "27 CAVALINHO", "r": "45"}, {"n": 45, "d": 30, "t": "Presentan a Javier Bobillo de Coren que entrega Mejor Deportista Ab Masculino", "p": "finalistas", "m": "28 GAMES", "r": "46"}, {"n": 46, "d": 30, "t": "premio ABSOLUTO MASCULINO", "p": "ABSOLUTO MASCULINO", "m": "VIDEO", "r": "47"}, {"n": 47, "d": 120, "t": "entrega ganador + agradece + foto", "p": "ganador", "m": "29 MAREO+ locución", "r": "48"}, {"n": 48, "d": 30, "t": "Presentan a Luis Menor que entrega el 13ª y último premio Leyenda del deporte", "p": "lee méritos premio directo", "m": "30 LANA REY", "r": "49"}, {"n": 49, "d": 30, "t": "premio DIPUTACIÓN DE OURENSE A LA LEYENDA DEL DEPORTE OURENSANO", "p": "LEYENDA DEL DEPORTE OURE", "m": "", "r": "50"}, {"n": 50, "d": 120, "t": "entrega ganador + agradece + foto", "p": "ganador", "m": "31 BIZA LUCK+ locución", "r": "51"}, {"n": 51, "d": 300, "t": "Habla LUIS MENOR", "p": "fondo genérico", "m": "", "r": "52"}, {"n": 52, "d": 60, "t": "Agradecimiento patrocinadores, y cierre", "p": "PATROCINADORES", "m": "32 I GOTTA FEELING TRACK", "r": "53"}];
+const KEY = "escaleta_gala_deporte_2026_v2";
+
+/* ---------- tipo de paso (color) ---------- */
+function typeOf(s){
+  const t = s.t.toLowerCase();
+  if (t.includes("exhibici")) return ["act","Actuación"];
+  if (t.includes("david amor")) return ["hum","David Amor"];
+  if (t.includes("pelotas")) return ["hum","Juego"];
+  if (/^(presenta|presentan|presentación)/.test(t)) return ["pre","Presentación"];
+  if (t.startsWith("premio")) return ["prem","Premio"];
+  if (t.includes("entrega") || t.includes("sube ganador")) return ["ent","Entrega"];
+  return ["gen","General"];
+}
+
+/* ---------- planificación ---------- */
+let st = load();
+function defaults(){ return {start:"19:00", idx:-1, starts:[]}; }  // starts[i] = ms reales de inicio del paso i
+function load(){ try{ const o = JSON.parse(localStorage.getItem(KEY)); if(o && Array.isArray(o.starts)) return Object.assign(defaults(),o);}catch(e){} return defaults(); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+
+function startMsFor(refMs){
+  // fecha de referencia: el día de la gala si ya empezó, si no hoy
+  const d = new Date(refMs); const [h,m] = st.start.split(":").map(Number);
+  d.setHours(h,m,0,0); return d.getTime();
+}
+const cum = []; { let a=0; for(const s of STEPS){ cum.push(a); a+=s.d; } }
+const TOTAL = cum[cum.length-1] + STEPS[STEPS.length-1].d;
+function planStart(i, base){ return base + cum[i]*1000; }
+// los horarios cuentan desde el arranque real de la gala (si aún no ha empezado, desde la hora prevista)
+function baseMs(){ return st.starts[0] ?? startMsFor(Date.now()); }
+
+/* ---------- formato ---------- */
+const pad = n => String(n).padStart(2,"0");
+function hms(ms){ const d=new Date(ms); return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds()); }
+function hm(ms){ const d=new Date(ms); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+function dur(sec){ sec=Math.round(Math.abs(sec)); const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60; return h? h+":"+pad(m)+":"+pad(s) : m+":"+pad(s); }
+function signed(sec){ const r=Math.round(sec); return (r>0?"+":r<0?"−":"±")+dur(r); }
+function esc(x){ return String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ---------- cálculo del desvío ---------- */
+function driftSec(now){
+  if (st.idx < 0) return 0;
+  const i = st.idx, base = baseMs();
+  const late = (st.starts[i] - planStart(i,base))/1000;
+  const el = (now - st.starts[i])/1000;
+  const over = Math.max(0, el - STEPS[i].d);
+  return late + over;   // >0 retrasados, <0 adelantados
+}
+
+/* ---------- render ---------- */
+const $ = id => document.getElementById(id);
+function render(){
+  const now = Date.now(), base = baseMs();
+  $("clock").textContent = hms(now);
+  $("startT").textContent = st.starts[0] ? hm(st.starts[0]) : st.start;
+  $("startLbl").textContent = st.starts[0] ? "Inicio real" : "Inicio previsto";
+  const i = st.idx;
+
+  // desvío
+  const dr = driftSec(now);
+  const dEl = $("drift"), dBox=$("driftBox");
+  dEl.textContent = signed(dr);
+  const cls = Math.abs(dr) < 5 ? "zero" : dr > 0 ? "late" : "ok";
+  dEl.className = "big2 num " + cls; dBox.className = "box " + (cls==="zero"?"":cls);
+  $("driftLbl").textContent = cls==="late" ? "Retraso" : cls==="ok" ? "Adelanto" : "Desvío";
+  $("driftSub").textContent = i<0 ? "cuenta desde que empiece" : cls==="late" ? "vamos tarde" : cls==="ok" ? "vamos antes de hora" : "en hora";
+
+  // inicio real / fin estimado
+  const planEnd = base + TOTAL*1000;
+  if (i < 0){
+    const toGo = (base - now)/1000;
+    $("startSub").textContent = toGo > 0 ? "faltan " + dur(toGo) : "hace " + dur(-toGo);
+    $("endT").textContent = hm(planEnd); $("endSub").textContent = "previsto " + hm(planEnd) + " · " + dur(TOTAL);
+  } else {
+    $("startSub").textContent = "empezó a las " + hm(st.starts[0]);
+    $("endT").textContent = hm(planEnd + dr*1000);
+    $("endSub").textContent = "previsto " + hm(planEnd);
+  }
+
+  // paso actual
+  const cur = $("cur");
+  if (i < 0){
+    cur.className = "";
+    $("cTag").className="tag"; $("cTag").textContent = "En espera";
+    $("cNo").textContent = STEPS.length + " pasos · " + dur(TOTAL);
+    $("cTitle").textContent = "La gala no ha empezado";
+    setFact("cPan",""); setFact("cMus",""); setFact("cRes","");
+    const toGo = (base-now)/1000;
+    $("remainLbl").textContent = toGo>=0 ? "Para empezar" : "Debería haber empezado hace";
+    $("remain").textContent = dur(toGo); $("remain").className = "num" + (toGo<0?" over":"");
+    $("timerSide").innerHTML = "Inicio previsto <b>"+st.start+"</b><br>Fin previsto <b>"+hm(planEnd)+"</b>";
+    $("barFill").style.width="0"; $("barFill").className="";
+  } else {
+    const s = STEPS[i], [ty,tl] = typeOf(s);
+    cur.className = "ty-"+ty;
+    $("cTag").className = "tag ty-"+ty; $("cTag").textContent = tl;
+    $("cNo").textContent = "Paso " + s.n + " de " + STEPS.length;
+    $("cTitle").textContent = s.t;
+    setFact("cPan", s.p); setFact("cMus", s.m); setFact("cRes", s.r ? "col. " + s.r : "");
+    const el = (now - st.starts[i])/1000, rem = s.d - el;
+    $("remainLbl").textContent = rem >= 0 ? "Queda" : "Pasado de tiempo";
+    $("remain").textContent = (rem<0?"+":"") + dur(rem);
+    $("remain").className = "num" + (rem<0 ? " over" : rem<=15 ? " soon" : "");
+    $("timerSide").innerHTML = "Duración <b>"+dur(s.d)+"</b><br>Lleva <b>"+dur(el)+"</b><br>Previsto <b>"+hm(planStart(i,base))+"</b> · real <b>"+hm(st.starts[i])+"</b>";
+    const pct = Math.min(100, el / s.d * 100);
+    $("barFill").style.width = pct + "%"; $("barFill").className = rem<0 ? "over" : "";
+  }
+
+  // siguientes
+  const nc = $("nextCol"); let h = "";
+  const from = i+1, shown = STEPS.slice(from, from+4);
+  if (!shown.length) h = '<div class="nx first"><div class="t">Fin de la escaleta</div><div class="meta">Último paso en curso</div></div>';
+  shown.forEach((s,k)=>{
+    const j = from+k, [ty,tl] = typeOf(s);
+    const est = planStart(j,base) + dr*1000;
+    const meta = [s.p && "📺 "+s.p, s.m && "🎵 "+s.m].filter(Boolean).join("   ");
+    h += (k===0?'<div class="nxlabel">Siguiente</div>':k===1?'<div class="nxlabel">Después</div>':'') +
+      '<div class="nx ty-'+ty+(k===0?' first':'')+'"><div class="row1"><span class="tag ty-'+ty+'">'+s.n+' · '+tl+'</span><span class="tm num">'+dur(s.d)+' · ~'+hm(est)+'</span></div>' +
+      '<div class="t">'+esc(s.t)+'</div>' + (meta?'<div class="meta">'+esc(meta)+'</div>':'') + '</div>';
+  });
+  if (nc._h !== h){ nc.innerHTML = h; nc._h = h; }
+
+  // botones
+  const nb = $("nextBtn");
+  if (i < 0){ nb.className="btn start"; nb.firstChild.textContent = "▶ Empezar gala"; $("nextSmall").textContent = "paso 1: " + STEPS[0].t; }
+  else if (i >= STEPS.length-1){ nb.className="btn"; nb.firstChild.textContent = "Fin ■"; $("nextSmall").textContent = "último paso"; }
+  else { nb.className="btn"; nb.firstChild.textContent = "Siguiente ▶"; $("nextSmall").textContent = STEPS[i+1].n + ": " + STEPS[i+1].t; }
+  $("prevBtn").disabled = i < 0; $("prevBtn").style.opacity = i<0 ? .4 : 1;
+
+  if ($("listSheet").classList.contains("on")) renderListTimes();
+}
+function setFact(id,v){ const e=$(id); e.textContent = v || "—"; e.className = "v" + (v?"":" empty"); }
+
+/* ---------- lista completa ---------- */
+function renderList(){
+  const base = baseMs();
+  $("list").innerHTML = STEPS.map((s,j)=>{
+    const [ty,tl] = typeOf(s);
+    const meta = [tl, s.p && "📺 "+s.p, s.m && "🎵 "+s.m, s.r && "Resolume "+s.r].filter(Boolean).join(" · ");
+    return '<div class="li ty-'+ty+'" data-j="'+j+'"><div class="n num">'+s.n+'</div><div class="hh num"><div>'+hm(planStart(j,base))+'</div><div class="real" id="rl'+j+'"></div></div><div><div class="tt">'+esc(s.t)+'</div><div class="mm">'+esc(meta)+'</div></div><div class="du num">'+dur(s.d)+'</div></div>';
+  }).join("");
+  renderListTimes();
+}
+function renderListTimes(){
+  const base = baseMs();
+  document.querySelectorAll(".li").forEach(el=>{
+    const j=+el.dataset.j; el.classList.toggle("done", j<st.idx); el.classList.toggle("now", j===st.idx);
+    const r = $("rl"+j);
+    if (st.starts[j] && j<=st.idx){ const d=(st.starts[j]-planStart(j,base))/1000; r.textContent = hm(st.starts[j])+" "+signed(d); r.className="real "+(d>5?"late":d<-5?"ok":""); }
+    else r.textContent="";
+  });
+}
+
+/* ---------- acciones ---------- */
+function goNext(){
+  const now = Date.now();
+  if (st.idx >= STEPS.length-1){ toast("Es el último paso"); return; }
+  st.idx++; st.starts[st.idx] = now; st.starts.length = st.idx+1;
+  save(); render(); buzz();
+}
+function goPrev(){
+  if (st.idx < 0) return;
+  if (st.idx === 0){ ask("¿Volver a “En espera”? Se borra la hora de inicio real.", ()=>{ st.idx=-1; st.starts=[]; save(); render(); }); return; }
+  // deshacer: vuelve al paso anterior conservando su hora real de inicio
+  st.starts.length = st.idx; st.idx--; save(); render(); toast("Vuelta al paso " + STEPS[st.idx].n + " (con su hora real)");
+}
+function jumpTo(j){
+  if (j === st.idx){ closeSheets(); return; }
+  if (j < st.idx){
+    ask("¿Volver al paso "+STEPS[j].n+"? Se recupera la hora real a la que empezó.", ()=>{ st.starts.length=j+1; st.idx=j; save(); closeSheets(); render(); });
+  } else {
+    ask("¿Saltar al paso "+STEPS[j].n+" ahora? Empieza a contar desde este momento"+(j>st.idx+1?" y se marcan como saltados los pasos intermedios.":"."), ()=>{
+      const now=Date.now(); for(let k=st.idx+1;k<=j;k++) st.starts[k]=now; st.idx=j; st.starts.length=j+1; save(); closeSheets(); render(); buzz();
+    });
+  }
+}
+function buzz(){ try{ navigator.vibrate && navigator.vibrate(30);}catch(e){} }
+
+let tId; function toast(t){ const e=$("toast"); e.textContent=t; e.classList.add("on"); clearTimeout(tId); tId=setTimeout(()=>e.classList.remove("on"),1800); }
+let askCb; function ask(t,cb){ $("confirmTxt").textContent=t; askCb=cb; $("confirm").classList.add("on"); }
+$("cYes").onclick=()=>{ $("confirm").classList.remove("on"); askCb && askCb(); };
+$("cNo2").onclick=()=>$("confirm").classList.remove("on");
+
+function openSheet(id){ if(id==="listSheet"){ renderList(); } $(id).classList.add("on");
+  if(id==="listSheet"){ const n=document.querySelector(".li.now")||document.querySelector('.li[data-j="0"]'); n && n.scrollIntoView({block:"center"}); } }
+function closeSheets(){ document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("on")); }
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheets);
+document.querySelectorAll(".sheet").forEach(s=>s.addEventListener("click",e=>{ if(e.target===s && s.id!=="confirm") closeSheets(); }));
+
+$("nextBtn").onclick = goNext;
+$("prevBtn").onclick = goPrev;
+$("listBtn").onclick = ()=>openSheet("listSheet");
+$("menuBtn").onclick = ()=>{ $("inStart").value = st.start; openSheet("setSheet"); };
+$("list").addEventListener("click", e=>{ const li=e.target.closest(".li"); if(li) jumpTo(+li.dataset.j); });
+$("inStart").onchange = e=>{ if(e.target.value){ st.start=e.target.value.slice(0,5); save(); render(); toast("Inicio previsto: "+st.start);} };
+$("resetBtn").onclick = ()=>ask("¿Reiniciar la gala? Se borran todos los tiempos reales.", ()=>{ const s=st.start; st=defaults(); st.start=s; save(); closeSheets(); render(); });
+$("exportBtn").onclick = ()=>{
+  const base=baseMs();
+  const lines=["Paso\tTema\tPrevisto\tReal\tDesvío"].concat(STEPS.map((s,j)=> st.starts[j]? [s.n,s.t,hms(planStart(j,base)),hms(st.starts[j]),signed((st.starts[j]-planStart(j,base))/1000)].join("\t") : null).filter(Boolean));
+  const txt=lines.join("\n");
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>toast("Registro copiado"),()=>{ prompt("Copia el registro:",txt); });
+};
+document.addEventListener("keydown", e=>{
+  if ($("confirm").classList.contains("on")){ if(e.key==="Enter") $("cYes").click(); if(e.key==="Escape") $("cNo2").click(); return; }
+  if (e.key===" "||e.key==="ArrowRight"||e.key==="PageDown"){ e.preventDefault(); goNext(); }
+  else if (e.key==="ArrowLeft"||e.key==="PageUp"){ e.preventDefault(); goPrev(); }
+  else if (e.key==="l"||e.key==="L") openSheet("listSheet");
+  else if (e.key==="Escape") closeSheets();
+});
+// evita zoom con doble toque
+let lastT=0; document.addEventListener("touchend",e=>{ const n=Date.now(); if(n-lastT<350 && !e.target.closest("input")) e.preventDefault(); lastT=n; },{passive:false});
+
+// mantener la pantalla encendida cuando el navegador lo permite
+let wl=null; async function keepAwake(){ try{ if("wakeLock" in navigator && document.visibilityState==="visible") wl = await navigator.wakeLock.request("screen"); }catch(e){} }
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible"){ keepAwake(); render(); } });
+document.addEventListener("click", ()=>{ if(!wl) keepAwake(); }, {once:false});
+window.addEventListener("storage", e=>{ if(e.key===KEY){ st=load(); render(); } });
+
+$("ver").textContent = VERSION;
+render(); keepAwake();
+if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+setInterval(render, 250);
+</script>
+</body>
+</html>
